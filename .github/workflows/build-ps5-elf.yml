@@ -14,7 +14,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      PS5_PAYLOAD_SDK: ${{ runner.temp }}/ps5-sdk/ps5-payload-sdk
       LLVM_CONFIG: llvm-config-18
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +24,8 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: source/frontend/package-lock.json
+      - name: Set SDK path
+        run: echo "PS5_PAYLOAD_SDK=$RUNNER_TEMP/ps5-sdk/ps5-payload-sdk" >> "$GITHUB_ENV"
       - name: Install cross-compiler tools
         run: |
           sudo apt-get update
