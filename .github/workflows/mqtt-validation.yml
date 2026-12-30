@@ -1,0 +1,36 @@
+name: MQTT development validation
+on:
+  push:
+    branches: [feature/mqtt-home-assistant]
+  pull_request:
+    paths:
+      - 'source/backend/**'
+      - 'source/frontend/**'
+      - 'tests/**'
+      - '.github/workflows/mqtt-validation.yml'
+permissions:
+  contents: read
+jobs:
+  mqtt-host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test MQTT publisher and discovery
+        run: python3 tests/test_mqtt_host.py
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: source/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: source/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run check:i18n
+      - run: npm run build

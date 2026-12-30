@@ -67,3 +67,8 @@ shutdown generates an event.
 Remaining validation: cross-compile against the PS5 payload SDK, verify frontend
 build, test a real Mosquitto broker and Home Assistant discovery, and compare
 normal shutdown/rest/resume, network loss and broker loss on an actual PS5.
+
+The MQTT settings have native Spanish and English labels. The other existing
+locale dictionaries preserve all their prior translations and use English
+for the newly introduced MQTT settings until translated. The locale key
+parity check covers all 17 dictionaries.
