@@ -724,6 +724,22 @@
     "cores": "Load per core"
   },
   "settings": {
+    "mqttTitle": "MQTT / Home Assistant",
+    "mqttDesc": "Optional MQTT telemetry with automatic Home Assistant discovery.",
+    "mqttEnabled": "Enable MQTT",
+    "mqttStatus": "Connection",
+    "mqttBroker": "Broker URL",
+    "mqttUsername": "Username",
+    "mqttPassword": "Password",
+    "mqttReplacePassword": "Replace saved password (leave empty to clear)",
+    "mqttLanOnly": "Local trusted network only. MQTT TCP is not encrypted.",
+    "mqttState": {
+      "disabled": "Disabled",
+      "connecting": "Connecting",
+      "connected": "Connected",
+      "retrying": "Retrying",
+      "error": "Error"
+    },
     "tabGeneral": "General",
     "tabAppearance": "Appearance",
     "tabThermal": "Thermal",

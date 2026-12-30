@@ -21,8 +21,8 @@
 namespace prospero {
 namespace {
 
-constexpr const char *kLatestReleaseUrl = "https://api.github.com/repos/notmaj0r/ProsperoMgr/releases/latest";
-constexpr const char *kAssetUrlPrefix = "https://github.com/notmaj0r/ProsperoMgr/releases/download/";
+constexpr const char *kLatestReleaseUrl = "https://api.github.com/repos/manuelgzz/ProsperoMgrMQTT/releases/latest";
+constexpr const char *kAssetUrlPrefix = "https://github.com/manuelgzz/ProsperoMgrMQTT/releases/download/";
 constexpr const char *kAssetName = "ProsperoMgr.elf";
 constexpr auto kStartupDelay = std::chrono::seconds(90);
 constexpr int kCheckEveryTicks = 6 * 60; // one tick per minute
@@ -36,8 +36,8 @@ std::string g_root;
 std::function<bool()> g_busy;
 std::atomic<bool> g_checking{false};
 
-std::string AutoFlagPath() { return g_root + "/auto_update.txt"; }
-std::string UpdateDir() { return g_root + "/update"; }
+std::string AutoFlagPath() { return g_root + "/auto_update_mqtt.txt"; }
+std::string UpdateDir() { return g_root + "/update-mqtt"; }
 std::string UpdateElfPath() { return UpdateDir() + "/ProsperoMgr.elf"; }
 // Sits next to the downloaded ELF so an older copy can read its version without running it.
 std::string PendingVersionPath() { return UpdateDir() + "/ProsperoMgr.version"; }
@@ -246,6 +246,7 @@ void InitializeSelfUpdate(const Config &cfg, std::function<bool()> busy) {
     g_status.state = "idle";
     std::ifstream f(AutoFlagPath());
     std::string flag;
+    g_status.auto_update = false; // Fork builds opt in to fork-only releases.
     if (f.is_open() && std::getline(f, flag)) g_status.auto_update = flag != "0";
     StartBackgroundThread(AdoptPendingUpdate);
     StartBackgroundThread(UpdateLoop);

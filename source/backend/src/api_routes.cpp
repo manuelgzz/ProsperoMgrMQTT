@@ -34,6 +34,7 @@
 #include "json_writer.hpp"
 #include "klog_client.hpp"
 #include "log.hpp"
+#include "mqtt_service.hpp"
 #include "payload_catalog.hpp"
 #include "repo_icons.hpp"
 #include "pkg_installer.hpp"
@@ -450,6 +451,7 @@ static int (*PowerRequestFor(const std::string &action))(void) {
 static void RunPowerAction(const std::string &action) {
     auto request = PowerRequestFor(action);
     LogEvent("Power action requested: " + action);
+    MqttPowerRequested(action);
     StartBackgroundThread([request, action]() {
         std::this_thread::sleep_for(std::chrono::milliseconds(800));
         char rc[32];
@@ -506,6 +508,16 @@ static void PowerScheduleLoop() {
 
 void RegisterApiRoutes(HttpServer *server, const Config &cfg, PayloadRegistry *registry,
                         Autoloader *autoloader) {
+    // MQTT is optional and read-only from the broker side. Never return the password.
+    server->Route("GET", "/api/mqtt/settings", [](const HttpRequest &) {
+        return HttpResponse::Json(MqttSettingsJson());
+    });
+    server->Route("POST", "/api/mqtt/settings", [](const HttpRequest &req) {
+        std::string err;
+        if (!SaveMqttSettings(req.body, &err)) return HttpResponse::Error(err, 400);
+        return HttpResponse::Json(MqttSettingsJson());
+    });
+
     // ---- General status --------------------------------------------------
 
     server->Route("GET", "/api/status", [](const HttpRequest &) {

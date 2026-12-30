@@ -26,6 +26,7 @@
 #include "job_queue.hpp"
 #include "klog_client.hpp"
 #include "log.hpp"
+#include "mqtt_service.hpp"
 #include "notify.hpp"
 #include "notify_text.hpp"
 #include "payload_catalog.hpp"
@@ -200,6 +201,7 @@ int main() {
     StartSaveAutoBackupWatcher(cfg); // no-op until enabled in Settings → Saves
     RestorePinnedFanThreshold(cfg); // no-op if nothing was pinned last session
 
+    InitializeMqtt(cfg);
     HttpServer server(Config::kHttpPort);
     RegisterApiRoutes(&server, cfg, &registry, &autoloader);
 

@@ -3,6 +3,7 @@ import EmojiText from '../components/EmojiText.jsx'
 import UpdateDialog from '../components/UpdateDialog.jsx'
 import TemperatureChart from '../components/TemperatureChart.jsx'
 import HardwareTab from '../components/HardwareTab.jsx'
+import MqttSettings from '../components/MqttSettings.jsx'
 import { useUpdate } from '../lib/useUpdate.js'
 import Panel from '../components/Panel.jsx'
 import Button from '../components/Button.jsx'
@@ -500,6 +501,8 @@ function GeneralTab() {
           </div>
         </SettingsSection>
       )}
+
+      <MqttSettings />
 
       <SettingsSection title={t('settings.payloadsDirTitle')} description={t('settings.payloadsDirDesc')}>
         <SettingsRow

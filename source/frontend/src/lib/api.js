@@ -235,6 +235,10 @@ function uploadResumable(path, file, onProgress, onRetry, overwrite = false, sig
 }
 
 export const api = {
+  mqtt: {
+    settings: () => request('GET', '/api/mqtt/settings'),
+    save: (data) => request('POST', '/api/mqtt/settings', data),
+  },
   status: () => request('GET', '/api/status'),
   tasks: () => request('GET', '/api/tasks'),
   paths: () => request('GET', '/api/paths'),
