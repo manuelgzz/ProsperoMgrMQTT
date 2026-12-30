@@ -1,0 +1,91 @@
+name: Build ProsperoMgrMQTT PS5 ELF
+on:
+  push:
+    branches: [feature/mqtt-home-assistant]
+    paths:
+      - 'source/**'
+      - 'Makefile'
+      - '.github/workflows/build-ps5-elf.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PS5_PAYLOAD_SDK: ${{ runner.temp }}/ps5-sdk/ps5-payload-sdk
+      LLVM_CONFIG: llvm-config-18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: source/frontend/package-lock.json
+      - name: Install cross-compiler tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18 llvm-18-dev make cmake pkg-config autoconf automake libtool unzip
+      - name: Restore PS5 SDK and cross-built dependencies
+        id: sdk
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/ps5-sdk
+          key: ps5sdk-v0.50-clang18-microhttpd1.0.1-mbedtls3.6.0-v1
+      - name: Install pinned SDK and compile dependencies
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/ps5-sdk"
+          curl -fL --retry 3 https://github.com/ps5-payload-dev/sdk/releases/download/v0.50/ps5-payload-sdk.zip -o "$RUNNER_TEMP/sdk.zip"
+          echo "2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2  $RUNNER_TEMP/sdk.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/sdk.zip" -d "$RUNNER_TEMP/ps5-sdk"
+          test -f "$PS5_PAYLOAD_SDK/toolchain/prospero.mk"
+          export PATH="$PS5_PAYLOAD_SDK/bin:$PATH"
+          export CC=prospero-clang CXX=prospero-clang++ AR=prospero-ar NM=prospero-nm RANLIB=prospero-ranlib
+          mkdir -p "$RUNNER_TEMP/ps5-deps"
+          cd "$RUNNER_TEMP/ps5-deps"
+          curl -fL --retry 3 https://ftp.gnu.org/gnu/libmicrohttpd/libmicrohttpd-1.0.1.tar.gz -o mhd.tar.gz
+          tar xf mhd.tar.gz
+          cd libmicrohttpd-1.0.1
+          ./configure --host=x86_64-pc-freebsd12 --disable-shared --enable-static --disable-https --disable-curl --disable-examples --prefix="$PS5_PAYLOAD_SDK/target"
+          make -j3
+          make install
+          cd ..
+          curl -fL --retry 3 https://github.com/Mbed-TLS/mbedtls/releases/download/v3.6.0/mbedtls-3.6.0.tar.bz2 -o mbedtls.tar.bz2
+          tar xf mbedtls.tar.bz2
+          cd mbedtls-3.6.0
+          make CC=prospero-clang AR=prospero-ar RANLIB=prospero-ranlib CFLAGS="-Os" lib -j3
+          cp -r include/mbedtls include/psa "$PS5_PAYLOAD_SDK/target/include/"
+          cp library/libmbedtls.a library/libmbedx509.a library/libmbedcrypto.a "$PS5_PAYLOAD_SDK/target/lib/"
+      - name: Build and embed frontend
+        run: |
+          npm --prefix source/frontend ci
+          npm --prefix source/frontend run check:i18n
+          npm --prefix source/frontend run build
+          python3 source/tools/gen_assets.py
+      - name: Cross-compile PS5 ELF
+        run: |
+          set -euxo pipefail
+          test -s "$PS5_PAYLOAD_SDK/target/lib/libmbedcrypto.a"
+          test -s "$PS5_PAYLOAD_SDK/target/lib/libmicrohttpd.a"
+          make pkg-helper
+          make payloads
+          make -j3 all
+          test -s build/ProsperoMgr.elf
+          file build/ProsperoMgr.elf
+          readelf -h build/ProsperoMgr.elf
+          mkdir -p dist-mqtt
+          cp build/ProsperoMgr.elf dist-mqtt/ProsperoMgr.elf
+          (cd dist-mqtt && sha256sum ProsperoMgr.elf > SHA256SUMS)
+          git rev-parse HEAD > dist-mqtt/BUILD_COMMIT.txt
+      - name: Upload PS5 ELF
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProsperoMgrMQTT-PS5-ELF
+          path: dist-mqtt/
+          if-no-files-found: error
+          retention-days: 30
