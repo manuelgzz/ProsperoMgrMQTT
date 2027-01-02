@@ -40,6 +40,8 @@ std::string runtime_error;
 std::string power_intent;
 Clock::time_point power_intent_at;
 uint64_t revision = 0;
+// Do not schedule a background worker unless MQTT is explicitly enabled.
+bool worker_scheduled = false;
 
 std::string Prefix(const Settings &s) { return "prosperomgr/" + s.id; }
 bool SafeId(const std::string &s) {
@@ -210,6 +212,13 @@ void Loop() {
         const auto prefix = Prefix(s);
         SetRuntime(rev, "connecting");
         bool ok = client.Connect(endpoint, s.id, s.user, s.password, prefix + "/availability");
+        // A user may disable MQTT while a connection attempt is in progress.
+        // Do not publish discovery or online for a superseded configuration.
+        if (!Wait(rev, 0ms)) {
+            client.Close(ok);
+            backoff = 2;
+            continue;
+        }
         if (ok) ok = Discover(client, s) && client.Publish(prefix + "/availability", "online");
         if (ok) {
             SetRuntime(rev, "connected");
@@ -266,6 +275,16 @@ void Loop() {
         }
     }
 }
+// The caller must not hold mu. Reserve the single worker under the lock,
+// then start it outside the lock. The worker waits when MQTT is disabled.
+void StartWorkerIfEnabled() {
+    {
+        std::lock_guard<std::mutex> lock(mu);
+        if (!settings.enabled || worker_scheduled) return;
+        worker_scheduled = true;
+    }
+    StartBackgroundThread(Loop);
+}
 } // namespace
 
 void InitializeMqtt(const Config &cfg) {
@@ -287,7 +306,7 @@ void InitializeMqtt(const Config &cfg) {
         }
     }
     runtime_state = settings.enabled ? "connecting" : "disabled";
-    StartBackgroundThread(Loop);
+    StartWorkerIfEnabled();
 }
 
 std::string MqttSettingsJson() {
@@ -297,7 +316,7 @@ std::string MqttSettingsJson() {
         .Str("device_id", settings.id).Str("state", runtime_state).Str("error", runtime_error).Done();
 }
 bool SaveMqttSettings(const std::string &body, std::string *error) {
-    std::lock_guard<std::mutex> lock(mu);
+    std::unique_lock<std::mutex> lock(mu);
     Settings next = settings;
     next.enabled = JsonExtractBool(body, "enabled", settings.enabled);
     next.url = JsonExtractString(body, "url");
@@ -320,6 +339,8 @@ bool SaveMqttSettings(const std::string &body, std::string *error) {
     runtime_state = settings.enabled ? "connecting" : "disabled";
     runtime_error.clear();
     changed.notify_all();
+    lock.unlock();
+    StartWorkerIfEnabled();
     return true;
 }
 void MqttPowerRequested(const std::string &action) {

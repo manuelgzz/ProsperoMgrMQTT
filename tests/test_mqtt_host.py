@@ -5,6 +5,7 @@ import pathlib
 import socket
 import subprocess
 import tempfile
+import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -89,7 +90,32 @@ def test():
                 if app.poll() is None:
                     app.kill()
                     app.wait()
-    print("MQTT host integration passed (CONNECT auth, retained LWT/discovery, PING, telemetry, intent, disable, secret masking)")
+        # Second independent process: interrupt a CONNECT before the broker's
+        # acknowledgement, ensuring obsolete settings cannot advertise a device.
+        with tempfile.TemporaryDirectory() as config, socket.socket() as server:
+            server.bind(("127.0.0.1", 0))
+            server.listen()
+            server.settimeout(10)
+            app = subprocess.Popen([str(binary), f"mqtt://127.0.0.1:{server.getsockname()[1]}", config, "cancel"])
+            try:
+                conn, _ = server.accept()
+                with conn:
+                    conn.settimeout(5)
+                    assert packet(conn)[0] == 0x10
+                    root = pathlib.Path(config)
+                    (root / "connect-seen").touch()
+                    deadline = time.monotonic() + 2
+                    while not (root / "disabled").exists() and time.monotonic() < deadline:
+                        time.sleep(.01)
+                    assert (root / "disabled").exists()
+                    conn.sendall(b"\x20\x02\x00\x00")
+                    assert packet(conn) == (0xE0, b""), "superseded CONNECT must not publish"
+                assert app.wait(timeout=5) == 0
+            finally:
+                if app.poll() is None:
+                    app.kill()
+                    app.wait()
+    print("MQTT host integration passed (disabled startup, CONNECT auth, retained discovery/LWT, telemetry, secret masking, graceful disable, cancellation)")
 
 if __name__ == "__main__":
     test()

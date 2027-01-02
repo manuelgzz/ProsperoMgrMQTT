@@ -16,6 +16,7 @@ export default function MqttSettings() {
   const [replacePassword, setReplacePassword] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [pollError, setPollError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -27,13 +28,14 @@ export default function MqttSettings() {
       api.mqtt.settings().then((data) => {
         if (!active) return
         setStatus(data)
+        setPollError('')
         if (!initialized) {
           initialized = true
           setForm({ enabled: data.enabled, url: data.url, username: data.username })
           setError('')
         }
       }).catch((e) => {
-        if (active) setError(e.message)
+        if (active) setPollError(e.message)
       }).finally(() => { pending = false })
     }
     refresh()
@@ -48,6 +50,7 @@ export default function MqttSettings() {
     try {
       const data = await api.mqtt.save({ ...form, url: form.url.trim(), password: replacePassword ? password : '', replace_password: replacePassword })
       setStatus(data)
+      setPollError('')
       setForm({ enabled: data.enabled, url: data.url, username: data.username })
       setPassword('')
       setReplacePassword(false)
@@ -67,7 +70,7 @@ export default function MqttSettings() {
       <SettingsRow title={t('settings.mqttStatus')} control={
         <Pill tone={state === 'connected' ? 'ok' : 'neutral'}>{t('settings.mqttState.' + state)}</Pill>
       } />
-      {form?.enabled && (
+      {form && (
         <div className="grid gap-3 py-3">
           <label className="grid gap-1 text-sm font-semibold text-text">
             {t('settings.mqttBroker')}
@@ -95,7 +98,7 @@ export default function MqttSettings() {
           <div className="text-xs text-text-dim">{t('settings.mqttLanOnly')}</div>
         </div>
       )}
-      {(error || status?.error) && <p className="my-2 text-sm text-err" role="alert">{error || status.error}</p>}
+      {(error || pollError || status?.error) && <p className="my-2 text-sm text-err" role="alert">{error || pollError || status?.error}</p>}
       <div className="flex justify-end pt-2">
         <Button tone="neutral" size="sm" disabled={!form || saving} onClick={save}>
           {saving ? t('common.working') : t('common.save')}

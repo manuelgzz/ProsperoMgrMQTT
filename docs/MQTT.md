@@ -6,8 +6,9 @@ modify Sony Remote Play or require another installed payload.
 ## Setup
 1. Deploy the fork's ProsperoMgr ELF once a PS5-compatible build is available.
 2. Open Settings → General → MQTT / Home Assistant in Prospero.
-3. Enable MQTT and enter a broker URL such as `mqtt://192.168.1.10:1883`,
-   plus the broker username and password if required. Save.
+3. Enter a broker URL such as `mqtt://192.168.1.10:1883`, plus the broker
+   username and password if required. These can be saved while MQTT is disabled.
+   Enable MQTT and save again when ready to connect.
 4. Confirm the displayed connection state and enable MQTT Discovery in Home Assistant.
 
 This initial version supports MQTT 3.1.1 over IPv4 TCP with DNS names or IPs.
@@ -19,8 +20,10 @@ credential vault). The settings read API does not return the password. Prospero'
 existing privileged file-management features can still access local files.
 No passwords are hardcoded.
 
-The module is disabled by default, uses a process-lifetime background worker,
-and does not connect to a broker until enabled. It retries with bounded
+The module is disabled by default and does not schedule a background MQTT
+worker until it is explicitly enabled (or a previously enabled configuration is
+read at startup). After the worker has been scheduled it waits while disabled.
+It does not connect to a broker until enabled. It retries with bounded
 exponential delays, sends a keepalive, publishes retained discovery records,
 and preserves its device identifier across relaunches. Disabling the module
 publishes offline before a graceful disconnect if possible.
@@ -61,8 +64,10 @@ Run `python3 tests/test_mqtt_host.py` on Linux with g++ and Python 3. The test
 uses an ephemeral local protocol broker and mocks only PS5-specific hardware
 reads. It checks configuration persistence, credential hiding, CONNECT,
 retained discovery and Last Will registration, telemetry, PING, power intent,
-and graceful disabling. It does not emulate a PS5 or prove that a physical
-shutdown generates an event.
+graceful disabling, and cancellation of an in-flight connection when settings
+are disabled before the broker acknowledges CONNECT. The test also checks that
+saving a disabled configuration starts no worker. It does not emulate a PS5
+or prove that a physical shutdown generates an event.
 
 Remaining validation: cross-compile against the PS5 payload SDK, verify frontend
 build, test a real Mosquitto broker and Home Assistant discovery, and compare
@@ -72,3 +77,11 @@ The MQTT settings have native Spanish and English labels. The other existing
 locale dictionaries preserve all their prior translations and use English
 for the newly introduced MQTT settings until translated. The locale key
 parity check covers all 17 dictionaries.
+
+### Stability branch
+
+The MQTT-only changes are based on Prospero Manager 1.2.2. The existing
+settings section still uses explicit Save to apply the enable switch and
+credentials. An unreachable broker does not block normal UI startup. Host
+validation is not evidence of an installable PS5 binary or successful on-console
+execution. No new inbound MQTT commands or console-loader behavior are introduced.
